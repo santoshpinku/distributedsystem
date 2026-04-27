@@ -1,0 +1,45 @@
+version: "3.8"
+
+services:
+
+  # ── Zookeeper ──────────────────────────────────────────
+  # Kafka's dependency. Manages Kafka's internal bookkeeping.
+  # You never talk to this directly — Kafka does.
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181   # the port Kafka uses to find Zookeeper
+    ports:
+      - "2181:2181"
+
+  # ── Kafka ───────────────────────────────────────────────
+  # Event streaming platform. Stores a log of everything that happens.
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    depends_on:
+      - zookeeper                   # start Zookeeper FIRST, then Kafka
+    ports:
+      - "9092:9092"                 # our app will connect on this port
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181        # tell Kafka where Zookeeper is
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1      # 1 = single broker (fine for dev)
+
+  # ── RabbitMQ ────────────────────────────────────────────
+  # Task queue. Dispatches jobs to worker processes.
+  rabbitmq:
+    image: rabbitmq:3-management    # "-management" includes a web UI
+    ports:
+      - "5672:5672"                 # our app connects here
+      - "15672:15672"               # browser UI: http://localhost:15672
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+
+  # ── Redis ───────────────────────────────────────────────
+  # In-memory key-value store. Used for caching and rate limiting.
+  redis:
+    image: redis:7-alpine           # alpine = tiny image, good for dev
+    ports:
+      - "6379:6379"                 # our app connects here
